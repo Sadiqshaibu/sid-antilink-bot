@@ -94,7 +94,14 @@ export async function startBot(config) {
 	const handleMessage = async (msg) => {
 		const remoteJid = msg.key?.remoteJid
 		if (!remoteJid || !remoteJid.endsWith('@g.us')) return // groups only
-		if (!config.allowedGroupJids.includes(remoteJid)) return
+		if (!config.allowedGroupJids.includes(remoteJid)) {
+			// Log it so the group JID can be copied into ALLOWED_GROUP_JIDS.
+			log.info(
+				{ group: remoteJid, sender: msg.key.participant || remoteJid },
+				'message in unwatched group — add this JID to ALLOWED_GROUP_JIDS to watch it',
+			)
+			return
+		}
 		if (msg.key.fromMe) return // never moderate the bot's own messages
 		const senderJid = msg.key.participant || remoteJid
 		const text = extractMessageText(msg)
