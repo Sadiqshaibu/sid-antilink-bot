@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Secrets and session data — NEVER commit these.
+# The WhatsApp session (auth creds) is the key to the bot's WhatsApp
+# account. Anyone with it can act as the bot. On Render it lives in
+# Redis; locally it lives in ./auth. Both stay out of git.
+.env
+.env.*
+!.env.example
+auth/
+auth_info_baileys/
+*.pem
+*.key
+
+# Logs and OS files
+*.log
+.DS_Store

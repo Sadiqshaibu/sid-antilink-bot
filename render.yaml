@@ -1,0 +1,54 @@
+# Render Blueprint — SID anti-link bot (WhatsApp group link moderation)
+#
+# Deploy: Render dashboard -> New -> Blueprint -> pick the
+# Sadiqshaibu/sid-antilink-bot repo -> Apply. Render creates the web
+# service below.
+#
+# NOTE: Render looks for render.yaml in the REPO ROOT. A copy also lives
+# in deploy/ next to the other SID bots' files; the root one is what
+# Render reads.
+#
+# Memory: this bot shares Leon's Key Value instance (leon-memory).
+# Render allows only one free Key Value instance per workspace and
+# leon-memory already holds that slot, so this Blueprint creates no
+# new store. The bot namespaces all its keys under antilink:*, Leon
+# uses leon:*, the giveaway bot uses giveaway:*, so they cannot collide.
+# REDIS_URL is set by hand in the dashboard from leon-memory's internal
+# connection string (same region, Oregon).
+#
+# Secrets: REDIS_URL, ALLOWED_GROUP_JIDS and OWNER_JIDS are set by hand
+# in the Render dashboard, never in git.
+services:
+  - type: web
+    name: sid-antilink-bot
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    # Same as the other SID bots: Render does NOT auto-deploy on push.
+    # Every push needs a manual redeploy from the Render dashboard.
+    autoDeployTrigger: "off"
+    envVars:
+      # Secrets — set by hand in the Render dashboard, never in git.
+      # REDIS_URL: copy leon-memory's internal connection string
+      # from its Render dashboard page into this variable.
+      - key: REDIS_URL
+        sync: false
+      # Group JIDs the bot watches, comma-separated.
+      # Example: 120363012345678@g.us,120363098765432@g.us
+      - key: ALLOWED_GROUP_JIDS
+        sync: false
+      # JIDs exempt even if not group admins (Sadiq's own number).
+      # Example: 2348012345678@s.whatsapp.net
+      - key: OWNER_JIDS
+        sync: false
+      # Optional: digits-only phone number for pairing-code linking.
+      - key: PAIRING_NUMBER
+        sync: false
+      # Not secrets — safe to bake in.
+      - key: WHITELIST
+        value: "t.me/SiDUpdatE,t.me/SiDUpdatE_TG,chat.whatsapp.com/E0Tegj8KPq06kUzBjPDSSH"
+      - key: LOG_LEVEL
+        value: info
