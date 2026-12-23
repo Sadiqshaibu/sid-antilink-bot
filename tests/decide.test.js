@@ -97,4 +97,18 @@ describe('buildWarningMessage', () => {
 		assert.equal(text, "⚠️ Links are not allowed in this group. Please don't post links here.")
 		assert.deepEqual(mentions, [])
 	})
+
+	it('uses a different message for the 2nd warning', () => {
+		const first = buildWarningMessage('2348012345678@s.whatsapp.net', 1)
+		const second = buildWarningMessage('2348012345678@s.whatsapp.net', 2)
+		assert.notEqual(second.text, first.text)
+		assert.equal(second.text, '⚠️ @2348012345678, links are not allowed in this group. Your message was deleted.')
+		assert.deepEqual(second.mentions, ['2348012345678@s.whatsapp.net'])
+	})
+
+	it('uses a different message for each warning, then cycles back', () => {
+		const texts = [1, 2, 3, 4, 5].map((n) => buildWarningMessage('2348012345678@s.whatsapp.net', n).text)
+		assert.equal(new Set(texts).size, 5)
+		assert.equal(buildWarningMessage('2348012345678@s.whatsapp.net', 6).text, texts[0])
+	})
 })

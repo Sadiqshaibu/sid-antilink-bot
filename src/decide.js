@@ -30,13 +30,25 @@ export function shouldDeleteMessage({ text, senderIsAdmin, senderIsOwner, whitel
  * same JID is listed in `mentions`. The number is taken from the sender's
  * JID (e.g. 2348012345678@s.whatsapp.net → @2348012345678).
  *
+ * The message is different each time the same person is warned:
+ * `warningNumber` is 1 for their first warning, 2 for the next, and so
+ * on, cycling through the variants below.
+ *
  * @param {string} senderJid - sender's WhatsApp JID
+ * @param {number} warningNumber - which warning this is (1-based)
  * @returns {{ text: string, mentions: string[] }}
  */
-export function buildWarningMessage(senderJid) {
+const WARNING_TEMPLATES = [
+	'links are not allowed in this group. Please don\'t post links here.',
+	'links are not allowed in this group. Your message was deleted.',
+	'this is a reminder: links are not allowed in this group.',
+	'you have posted links here before. Links are not allowed in this group.',
+	'links are not allowed in this group. Any further links will keep being deleted.',
+]
+
+export function buildWarningMessage(senderJid, warningNumber = 1) {
 	const number = String(senderJid || '').split('@')[0].replace(/[^0-9]/g, '')
-	const text = number
-		? `⚠️ @${number}, links are not allowed in this group. Please don't post links here.`
-		: `⚠️ Links are not allowed in this group. Please don't post links here.`
+	const template = WARNING_TEMPLATES[(Math.max(1, warningNumber) - 1) % WARNING_TEMPLATES.length]
+	const text = number ? `⚠️ @${number}, ${template}` : `⚠️ ${template[0].toUpperCase()}${template.slice(1)}`
 	return { text, mentions: senderJid ? [senderJid] : [] }
 }

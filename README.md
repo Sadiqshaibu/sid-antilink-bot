@@ -1,12 +1,17 @@
 # SID Anti-Link Bot
 
 A free WhatsApp group moderation bot for Sadiq's SID-UPDATE WhatsApp
-group. When a normal member posts a link, the bot:
-
-1. **deletes the message for everyone**, then
-2. **warns the sender in the group**, mentioning/tagging them:
+group. When a normal member posts a link, the bot **deletes the
+message for everyone**. It warns the sender on their 1st deleted
+link, then again on every 5th after that (6th, 11th, 16th, ...),
+each time with a **different warning message** — and deletes
+silently in between, so the bot never looks like it is spamming
+the group:
 
 > ⚠️ @2348012345678, links are not allowed in this group. Please don't post links here.
+
+Warning counts are kept per person per group in Redis, so they
+survive redeploys.
 
 Group admins and Sadiq (the owner) are exempt — their links stay.
 Sadiq's own links are whitelisted, so the channel, his personal DM and
@@ -144,11 +149,16 @@ Do these in the group, with a second account as the "member":
    the message disappears for everyone, and the bot posts
    `⚠️ @<number>, links are not allowed in this group. Please don't post links here.`
    with the sender tagged/mentioned.
-2. **Member posts a whitelisted link** — e.g. `t.me/SiDUpdatE`.
+2. **Same member posts another bad link** — Expect: the message
+   disappears, but the bot says nothing (silent delete).
+3. **Same member keeps posting links until their 6th deleted link**
+   — Expect: the bot warns again, with a *different* message
+   (`⚠️ @<number>, links are not allowed in this group. Your message was deleted.`).
+4. **Member posts a whitelisted link** — e.g. `t.me/SiDUpdatE`.
    Expect: nothing happens, the message stays.
-3. **An admin posts a link** — e.g. `google.com`. Expect: nothing
+5. **An admin posts a link** — e.g. `google.com`. Expect: nothing
    happens, the message stays.
-4. **Sadiq posts a link** — Expect: nothing happens, the message stays.
+6. **Sadiq posts a link** — Expect: nothing happens, the message stays.
 
 Then leave it running. If a link ever stays up, check the Render
 logs: `failed to delete link message` means the bot is not an admin
@@ -179,6 +189,7 @@ src/
   bot.js         Baileys wiring: connect, QR/pairing, delete + warn
   links.js       link detector + whitelist (pure, tested)
   decide.js      should-delete? + warning message builder (pure, tested)
+  warned.js      warn-every-5-deletes counter, per sender per group (tested)
   message.js     pull text out of a WhatsApp message (pure, tested)
   config.js      env parsing (pure, tested)
   auth-redis.js  Baileys auth state backed by Redis (tested with a fake)
@@ -191,9 +202,9 @@ render.yaml      Render Blueprint (web service only; also in deploy/)
 
 ```sh
 npm install
-npm test          # 50 tests: link detector, whitelist, decision logic,
-                  # warning message, message-text extraction, config,
-                  # Redis auth-state round-trips
+npm test          # 57 tests: link detector, whitelist, decision logic,
+                  # warning messages, warn-every-5 counter, message-text
+                  # extraction, config, Redis auth-state round-trips
 ```
 
 ## Security notes

@@ -28,6 +28,7 @@ import { rm } from 'node:fs/promises'
 import { useRedisAuthState } from './auth-redis.js'
 import { shouldDeleteMessage, buildWarningMessage } from './decide.js'
 import { extractMessageText } from './message.js'
+import { createWarnedStore } from './warned.js'
 
 const RECONNECT_DELAY_MS = 5000
 const METADATA_CACHE_TTL_MS = 5 * 60 * 1000
@@ -54,6 +55,11 @@ export async function startBot(config) {
 		}
 		log.info('auth backend: local folder')
 	}
+
+	// ---- warned store: counts deletes per sender per group, so the bot
+	// warns on the 1st delete and then every 5th (6th, 11th, ...) and
+	// deletes silently in between. Redis when available, in-memory for dev.
+	const warnedStore = createWarnedStore(redis)
 
 	if (config.allowedGroupJids.length === 0) {
 		log.warn('ALLOWED_GROUP_JIDS is empty — the bot will watch no groups until it is set')
@@ -131,16 +137,22 @@ export async function startBot(config) {
 			return
 		}
 
-		// 2. Warn the sender in the group, mentioning/tagging them.
-		const warning = buildWarningMessage(senderJid)
-		try {
-			await sock.sendMessage(remoteJid, { text: warning.text, mentions: warning.mentions })
-		} catch (err) {
-			log.error({ err, group: remoteJid }, 'link message deleted, but the warning failed to send')
-			return
+		// 2. Warn the sender — but only on the 1st delete and then every
+		// 5th after that (6th, 11th, ...). In between, delete silently
+		// so the bot doesn't look like it's spamming warnings.
+		const { count, shouldWarn, warningNumber } = await warnedStore.recordDelete(remoteJid, senderJid)
+		if (shouldWarn) {
+			const warning = buildWarningMessage(senderJid, warningNumber)
+			try {
+				await sock.sendMessage(remoteJid, { text: warning.text, mentions: warning.mentions })
+			} catch (err) {
+				log.error({ err, group: remoteJid }, 'link message deleted, but the warning failed to send')
+				return
+			}
+			log.info({ group: remoteJid, sender: senderJid, deletes: count }, 'deleted link message and warned sender')
+		} else {
+			log.info({ group: remoteJid, sender: senderJid, deletes: count }, 'deleted link message silently (no warning due this time)')
 		}
-
-		log.info({ group: remoteJid, sender: senderJid }, 'deleted link message and warned sender')
 	}
 
 	const connect = async () => {
